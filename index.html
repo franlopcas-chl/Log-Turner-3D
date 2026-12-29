@@ -122,4 +122,364 @@
         <div class="card">
           <h2>Telemetría Simulada (750E)</h2>
           <div class="row"><span>Ángulo real (Encoder):</span><strong id="actualVal">0.0°</strong></div>
-          <div class="
+          <div class="row"><span>Error de seguimiento:</span><strong id="errorVal">0.0°</strong></div>
+          <div class="row"><span>Velocidad motor:</span><strong id="rpmVal">0 RPM</strong></div>
+          <div class="row"><span>Torque estimado:</span><strong id="torqueVal">0 %</strong></div>
+          <div class="row"><span>Corriente de salida:</span><strong id="currVal">0.0 A</strong></div>
+          <div class="row"><span>Abertura rotor:</span><strong>750 mm</strong></div>
+        </div>
+
+        <div class="card">
+          <h2>Secuencia del equipo</h2>
+          <p style="font-size:12px; color:#cbd5e1; line-height:1.5;">
+            <strong>1. MPM</strong> envía ángulo objetivo →
+            <strong>2. Controlador Rexroth</strong> acciona servomotor →
+            <strong>3. Anillo rotor 750E</strong> gira con los <strong>rodillos dentados naranjas</strong> sujetando el trozo →
+            <strong>4. Encoder</strong> confirma posición real.
+          </p>
+        </div>
+      </div>
+
+      <!-- PANEL MANTENCION -->
+      <div id="panelMant" class="hidden">
+        <div class="card">
+          <h2>Guía Mantención USNR 750E</h2>
+          <p style="font-size:12px; color:#94a3b8; margin-bottom:10px;">
+            Toca cada paso para enfocar la zona del 750E y revisar el procedimiento:
+          </p>
+          <div id="stepsList"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ====== 1. ESCENA 3D ======
+    const container = document.getElementById('viewer');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+    camera.position.set(0.0, 2.8, 8.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 2.3, 0);
+
+    // Luces
+    scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    dirLight.position.set(6, 10, 8);
+    scene.add(dirLight);
+    const backLight = new THREE.DirectionalLight(0x94a3b8, 0.5);
+    backLight.position.set(-6, 5, -6);
+    scene.add(backLight);
+
+    // Grilla piso
+    const grid = new THREE.GridHelper(18, 18, 0x334155, 0x1e293b);
+    scene.add(grid);
+
+    // Materiales estilo USNR 750E real
+    const matFrame = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.35, roughness: 0.55 });
+    const matDarkGray = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.5, roughness: 0.45 });
+    const matOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.35, roughness: 0.4 });
+    const matRoll = new THREE.MeshStandardMaterial({ color: 0xd9480f, metalness: 0.4, roughness: 0.5 });
+    const matChrome = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 });
+    const matLog = new THREE.MeshStandardMaterial({ color: 0x854d0e, roughness: 0.92 });
+    const matMeshDoor = new THREE.MeshStandardMaterial({ color: 0x94a3b8, wireframe: true });
+    const matMotor = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.6, roughness: 0.35 });
+
+    // A) BASTIDOR EXTERIOR FIJO USNR 750E
+    const frameGroup = new THREE.Group();
+    const beamH = 0.28;
+    // Columnas principales
+    [-2.4, 2.4].forEach(x => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 4.6, 1.4), matFrame);
+      col.position.set(x, 2.3, 0);
+      frameGroup.add(col);
+    });
+    // Viga superior e inferior
+    const topBeam = new THREE.Mesh(new THREE.BoxGeometry(5.12, beamH, 1.4), matFrame);
+    topBeam.position.set(0, 4.5, 0);
+    frameGroup.add(topBeam);
+    const botBeam = new THREE.Mesh(new THREE.BoxGeometry(5.12, beamH, 1.4), matFrame);
+    botBeam.position.set(0, 0.14, 0);
+    frameGroup.add(botBeam);
+
+    // Puertas laterales de malla perforada abiertas
+    [-2.85, 2.85].forEach((x, idx) => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4.1, 1.1), matMeshDoor);
+      door.position.set(x, 2.3, 0.55);
+      door.rotation.y = idx === 0 ? -0.35 : 0.35;
+      frameGroup.add(door);
+    });
+
+    // Columnas guía cromadas y cilindros/soportes naranjas verticales
+    [-1.92, 1.92].forEach(x => {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.6, 18), matChrome);
+      rod.position.set(x, 2.3, 0.32);
+      frameGroup.add(rod);
+
+      const orangeBlock = new THREE.Mesh(new THREE.BoxGeometry(0.26, 1.75, 0.32), matOrange);
+      orangeBlock.position.set(x, 1.95, 0.32);
+      frameGroup.add(orangeBlock);
+
+      // Abrazaderas grises
+      [1.2, 2.7].forEach(y => {
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.42), matFrame);
+        clamp.position.set(x, y, 0.32);
+        frameGroup.add(clamp);
+      });
+    });
+
+    // Polea superior derecha de transmisión (naranja)
+    const pulley = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.18, 28), matOrange);
+    pulley.rotation.x = Math.PI / 2;
+    pulley.position.set(1.35, 3.75, -0.52);
+    frameGroup.add(pulley);
+
+    // Servomotor Bosch Rexroth montado arriba a la izquierda/atrás
+    const motor = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.65), matMotor);
+    motor.position.set(-1.35, 3.9, -0.78);
+    frameGroup.add(motor);
+    const motorLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 14, 14),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e })
+    );
+    motorLed.position.set(-1.05, 4.1, -0.45);
+    frameGroup.add(motorLed);
+
+    scene.add(frameGroup);
+
+    // B) CARRO / PLACA CUADRADA CENTRAL QUE SOSTIENE EL ANILLO
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(3.15, 3.15, 0.34), matFrame);
+    carriage.position.set(0, 2.3, 0);
+    // Agujero visual con anillo interior oscuro
+    scene.add(carriage);
+
+    const innerWell = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.12, 1.12, 0.38, 36),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
+    );
+    innerWell.rotation.x = Math.PI / 2;
+    innerWell.position.set(0, 2.3, 0);
+    scene.add(innerWell);
+
+    // 4 orificios decorativos de esquina en la placa cuadrada
+    [[-1.05, 3.35], [1.05, 3.35], [-1.05, 1.25], [1.05, 1.25]].forEach(([x, y]) => {
+      const hole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.22, 0.38, 20),
+        matDarkGray
+      );
+      hole.rotation.x = Math.PI / 2;
+      hole.position.set(x, y, 0);
+      scene.add(hole);
+    });
+
+    // C) ANILLO ROTOR GIRATORIO (750 mm) + RODILLOS DENTADOS + TROZO
+    const rotorGroup = new THREE.Group();
+    rotorGroup.position.set(0, 2.3, 0);
+
+    // Anillo metálico principal
+    const ringGeo = new THREE.TorusGeometry(0.95, 0.16, 18, 42);
+    const ring = new THREE.Mesh(ringGeo, matFrame);
+    ring.position.set(0, 0, 0.12);
+    rotorGroup.add(ring);
+
+    // 4 brazos / nervios en X sobre el anillo (como en la foto del 750E)
+    [0.65, -0.65, Math.PI - 0.65, Math.PI + 0.65].forEach(ang => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 0.18), matFrame);
+      rib.position.set(Math.cos(ang) * 1.15, Math.sin(ang) * 1.15, 0.18);
+      rib.rotation.z = ang;
+      rotorGroup.add(rib);
+    });
+
+    // Dos rodillos dentados (spiked rolls) naranjas interiores
+    [-0.36, 0.36].forEach(x => {
+      const rollGroup = new THREE.Group();
+      rollGroup.position.set(x, 0, -0.05);
+      const rollBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.15, 16), matRoll);
+      rollGroup.add(rollBody);
+      // Dientes / púas en anillos
+      for (let y = -0.45; y <= 0.45; y += 0.22) {
+        const ringSpikes = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 8), matOrange);
+        ringSpikes.position.set(0, y, 0);
+        rollGroup.add(ringSpikes);
+      }
+      rotorGroup.add(rollGroup);
+    });
+
+    // Trozo de madera pasando longitudinalmente por el centro del anillo
+    const logMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.35, 3.6, 20), matLog);
+    logMesh.rotation.x = Math.PI / 2;
+    logMesh.position.set(0, 0, 0);
+    rotorGroup.add(logMesh);
+
+    // Franja marcadora celeste en el trozo para ver el ángulo claramente
+    const marker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.1, 3.65),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    marker.position.set(0, 0.38, 0);
+    rotorGroup.add(marker);
+
+    scene.add(rotorGroup);
+
+    // ====== 2. SIMULACIÓN FUNCIONAMIENTO ======
+    const angleSlider = document.getElementById('angleSlider');
+    const targetVal = document.getElementById('targetVal');
+    const actualVal = document.getElementById('actualVal');
+    const errorVal = document.getElementById('errorVal');
+    const rpmVal = document.getElementById('rpmVal');
+    const torqueVal = document.getElementById('torqueVal');
+    const currVal = document.getElementById('currVal');
+    const statusBadge = document.getElementById('statusBadge');
+    const autoBtn = document.getElementById('autoBtn');
+
+    let targetAngle = 0;
+    let currentAngle = 0;
+    let autoMode = false;
+    let autoTimer = null;
+
+    angleSlider.addEventListener('input', (e) => {
+      targetAngle = parseFloat(e.target.value);
+      targetVal.textContent = `${targetAngle.toFixed(0)}°`;
+    });
+
+    autoBtn.addEventListener('click', () => {
+      autoMode = !autoMode;
+      if (autoMode) {
+        autoBtn.textContent = 'Detener ciclo automático';
+        autoBtn.classList.remove('primary');
+        const seq = [0, 90, 180, 270, 45, 315];
+        let idx = 0;
+        autoTimer = setInterval(() => {
+          targetAngle = seq[idx % seq.length];
+          angleSlider.value = targetAngle;
+          targetVal.textContent = `${targetAngle}°`;
+          idx++;
+        }, 2500);
+      } else {
+        autoBtn.textContent = 'Simular ciclo automático MPM';
+        autoBtn.classList.add('primary');
+        clearInterval(autoTimer);
+      }
+    });
+
+    // ====== 3. MANTENCIÓN PASO A PASO (USNR 750E) ======
+    const steps = [
+      {
+        title: '1. LOTO y bloqueo del servomotor Rexroth',
+        desc: 'Desenergizar alimentación principal del drive Bosch Rexroth, bloquear seccionador y verificar energía cero antes de abrir puertas de malla.',
+        cam: [-2.2, 4.2, 5.2], tgt: [-1.2, 3.8, -0.5]
+      },
+      {
+        title: '2. Inspección de rodillos dentados naranjas',
+        desc: 'Revisar desgaste de dientes/púas, estado de ejes, apriete y ausencia de acumulaciones de corteza o resina en el interior del anillo de 750 mm.',
+        cam: [0.0, 2.5, 4.2], tgt: [0.0, 2.3, 0.0]
+      },
+      {
+        title: '3. Columnas guía cromadas y cilindros',
+        desc: 'Verificar limpieza, película de lubricación y sellos en las barras cromadas y bloques guía naranjas laterales.',
+        cam: [-3.8, 2.4, 4.2], tgt: [-1.9, 2.1, 0.2]
+      },
+      {
+        title: '4. Polea y transmisión del anillo rotor',
+        desc: 'Comprobar tensión de correa/transmisión en la polea superior naranja, holguras y ruidos anormales en rodamientos.',
+        cam: [2.8, 4.2, 4.5], tgt: [1.3, 3.7, -0.4]
+      },
+      {
+        title: '5. Referenciación (Homing) y prueba MPM',
+        desc: 'Cerrar puertas de malla, retirar bloqueos, validar giro a 0°, 90° y 180° y comprobar respuesta de posición frente al MPM.',
+        cam: [0.0, 2.8, 8.8], tgt: [0.0, 2.3, 0.0]
+      }
+    ];
+
+    const stepsList = document.getElementById('stepsList');
+    let desiredCam = null;
+    let desiredTgt = null;
+
+    steps.forEach((s, i) => {
+      const div = document.createElement('div');
+      div.className = 'step-item' + (i === 0 ? ' active' : '');
+      div.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
+      div.addEventListener('click', () => {
+        document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active'));
+        div.classList.add('active');
+        desiredCam = new THREE.Vector3(...s.cam);
+        desiredTgt = new THREE.Vector3(...s.tgt);
+      });
+      stepsList.appendChild(div);
+    });
+
+    function setMode(mode) {
+      document.getElementById('tabFunc').classList.toggle('active', mode === 'func');
+      document.getElementById('tabMant').classList.toggle('active', mode === 'mant');
+      document.getElementById('panelFunc').classList.toggle('hidden', mode !== 'func');
+      document.getElementById('panelMant').classList.toggle('hidden', mode !== 'mant');
+      if (mode === 'func') {
+        desiredCam = new THREE.Vector3(0.0, 2.8, 8.8);
+        desiredTgt = new THREE.Vector3(0.0, 2.3, 0.0);
+      }
+    }
+
+    document.getElementById('tabFunc').addEventListener('click', () => setMode('func'));
+    document.getElementById('tabMant').addEventListener('click', () => setMode('mant'));
+
+    // ====== 4. LOOP DE ANIMACIÓN ======
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const diff = targetAngle - currentAngle;
+      currentAngle += diff * 0.08;
+
+      // Rotación real del anillo alrededor del eje del trozo (eje Z)
+      rotorGroup.rotation.z = THREE.MathUtils.degToRad(currentAngle);
+
+      const moving = Math.abs(diff) > 0.4;
+      const rpm = moving ? Math.min(1800, Math.abs(diff) * 18) : 0;
+      const torque = moving ? Math.min(95, 18 + Math.abs(diff) * 0.8) : 8;
+      const current = moving ? (torque * 0.16) : 1.2;
+
+      actualVal.textContent = `${currentAngle.toFixed(1)}°`;
+      errorVal.textContent = `${diff.toFixed(1)}°`;
+      rpmVal.textContent = `${rpm.toFixed(0)} RPM`;
+      torqueVal.textContent = `${torque.toFixed(0)} %`;
+      currVal.textContent = `${current.toFixed(1)} A`;
+
+      if (moving) {
+        statusBadge.textContent = 'ROTANDO';
+        statusBadge.className = 'badge run';
+        motorLed.material.color.setHex(0xf59e0b);
+      } else {
+        statusBadge.textContent = 'EN POSICIÓN';
+        statusBadge.className = 'badge ok';
+        motorLed.material.color.setHex(0x22c55e);
+      }
+
+      if (desiredCam && desiredTgt) {
+        camera.position.lerp(desiredCam, 0.06);
+        controls.target.lerp(desiredTgt, 0.06);
+        if (camera.position.distanceTo(desiredCam) < 0.05) desiredCam = null;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+  </script>
+</body>
+</html>
