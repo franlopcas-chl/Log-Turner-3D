@@ -71,9 +71,15 @@
       aside { border-left: none; border-top: 1px solid var(--border); }
     }
   </style>
-  <!-- Three.js y OrbitControls desde CDN gratuito -->
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-  <script src="https://unpkg.com/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Importmap moderno para Three.js y OrbitControls -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
   <header>
@@ -82,8 +88,8 @@
       <span>Aserradero Nueva Aldea • Capacitación Fase 1 (Servomotor &amp; Drive Rexroth)</span>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" id="tabFunc" onclick="setMode('func')">Funcionamiento</button>
-      <button class="tab-btn" id="tabMant" onclick="setMode('mant')">Mantención</button>
+      <button class="tab-btn active" id="tabFunc">Funcionamiento</button>
+      <button class="tab-btn" id="tabMant">Mantención</button>
     </div>
   </header>
 
@@ -108,7 +114,7 @@
             </div>
             <input type="range" id="angleSlider" min="0" max="360" value="0" />
           </div>
-          <button class="btn primary" id="autoBtn" onclick="toggleAuto()">Simular ciclo automático MPM</button>
+          <button class="btn primary" id="autoBtn">Simular ciclo automático MPM</button>
         </div>
 
         <div class="card">
@@ -145,7 +151,10 @@
     </aside>
   </main>
 
-  <script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
     // ====== 1. ESCENA 3D ======
     const container = document.getElementById('viewer');
     const scene = new THREE.Scene();
@@ -158,13 +167,13 @@
     renderer.setPixelRatio(window.devicePixelRatio);
     container.appendChild(renderer.domElement);
 
-    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0.5, 1.2, 0);
 
     // Luces
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
     dirLight.position.set(8, 12, 6);
     scene.add(dirLight);
 
@@ -276,7 +285,7 @@
       targetVal.textContent = `${targetAngle.toFixed(0)}°`;
     });
 
-    function toggleAuto() {
+    autoBtn.addEventListener('click', () => {
       autoMode = !autoMode;
       if (autoMode) {
         autoBtn.textContent = 'Detener ciclo automático';
@@ -294,7 +303,7 @@
         autoBtn.classList.add('primary');
         clearInterval(autoTimer);
       }
-    }
+    });
 
     // ====== 3. MANTENCIÓN PASO A PASO ======
     const steps = [
@@ -333,12 +342,12 @@
       const div = document.createElement('div');
       div.className = 'step-item' + (i === 0 ? ' active' : '');
       div.innerHTML = `<h3>${s.title}</h3><p>${s.desc}</p>`;
-      div.onclick = () => {
+      div.addEventListener('click', () => {
         document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active'));
         div.classList.add('active');
         desiredCam = new THREE.Vector3(...s.cam);
         desiredTgt = new THREE.Vector3(...s.tgt);
-      };
+      });
       stepsList.appendChild(div);
     });
 
@@ -352,6 +361,9 @@
         desiredTgt = new THREE.Vector3(0.5, 1.2, 0);
       }
     }
+
+    document.getElementById('tabFunc').addEventListener('click', () => setMode('func'));
+    document.getElementById('tabMant').addEventListener('click', () => setMode('mant'));
 
     // ====== 4. LOOP DE ANIMACIÓN ======
     function animate() {
